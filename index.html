@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi presión arterial</title>
+<style>body{margin:0;padding:16px 12px;background:#f3f4f6}header{text-align:center;font:600 22px system-ui,sans-serif;color:#991b1b;margin-bottom:16px}</style>
+</head>
+<body>
+<header>❤️ Mi presión arterial</header>
+<div id="pa">
+<style>
+#pa{font-family:system-ui,sans-serif;max-width:720px;margin:auto;color:#1f2937}
+#pa .c{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px;margin-bottom:14px}
+#pa h3{margin:0 0 12px;font-size:17px;color:#991b1b}
+#pa label{display:block;font-size:13px;margin:8px 0 4px}
+#pa input,#pa select,#pa textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d1d5db;border-radius:9px;font-size:16px;background:#fff;color:#1f2937}
+#pa .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+#pa button{background:#b91c1c;color:#fff;border:0;border-radius:9px;padding:11px 16px;font-size:15px;margin-top:12px;cursor:pointer}
+#pa button:disabled{opacity:.5}
+#pa button.s{background:#6b7280}
+#pa .msg{margin-top:10px;font-size:14px}
+#pa .al{background:#fee2e2;border:2px solid #dc2626;border-radius:12px;padding:12px;margin-bottom:14px}
+#pa .t{overflow-x:auto}
+#pa table{width:100%;border-collapse:collapse;font-size:13px}
+#pa th,#pa td{padding:7px;border-bottom:1px solid #e5e7eb;text-align:left}
+#pa .x{margin:0;padding:4px 8px;background:#9ca3af}
+#pa .b{padding:3px 7px;border-radius:99px;color:#fff;white-space:nowrap}
+#pa small{color:#6b7280}
+#pa [hidden]{display:none!important}
+#pa label.ck{display:flex;gap:8px;align-items:flex-start;margin-top:14px}
+#pa label.ck input{width:auto;margin-top:3px}
+#pa a{color:#b91c1c}
+</style>
+<form class="c" id="pa-login">
+<h3>Iniciar sesión</h3>
+<label>Usuario</label><input type="text" id="pa-user" autocomplete="username" autocapitalize="none" required>
+<label>Contraseña</label><input type="password" id="pa-clave" autocomplete="current-password" required>
+<button id="pa-entrar">Entrar</button>
+<div class="msg" id="pa-lmsg"></div>
+<p>¿No tienes cuenta? <a href="#" id="pa-ir-registro">Regístrate</a></p>
+</form>
+<form class="c" id="pa-registro" hidden>
+<h3>Crear cuenta</h3>
+<label>Nombre completo</label><input type="text" id="pa-rnombre" maxlength="100" autocomplete="name" required>
+<label>Usuario (sin espacios ni tildes)</label><input type="text" id="pa-ruser" maxlength="30" placeholder="maria.perez" autocomplete="username" autocapitalize="none" required>
+<label>Contraseña (mínimo 8 caracteres)</label><input type="password" id="pa-rclave" minlength="8" maxlength="128" autocomplete="new-password" required>
+<label>Repite la contraseña</label><input type="password" id="pa-rclave2" minlength="8" maxlength="128" autocomplete="new-password" required>
+<label class="ck"><input type="checkbox" id="pa-acepta" required> Autorizo el tratamiento de mis datos personales y de salud (presión, pulso y síntomas) para llevar este historial, conforme a la Ley 1581 de 2012. Entiendo que no estoy obligado/a a dar datos de salud, que los administradores pueden verlos y que puedo pedir consultarlos, corregirlos o eliminarlos.</label>
+<button id="pa-crear">Enviar solicitud</button>
+<div class="msg" id="pa-rmsg"></div>
+<p><a href="#" id="pa-ir-login">Volver a iniciar sesión</a></p>
+</form>
+<div id="pa-app" hidden>
+<div class="al" id="pa-alerta" hidden></div>
+<form class="c" id="pa-form">
+<h3>Nueva medición</h3>
+<p id="pa-hola"></p>
+<div class="g">
+<div><label>Fecha</label><input type="date" id="pa-fecha" required></div>
+<div><label>Hora</label><input type="time" id="pa-hora" required></div>
+</div>
+<div class="g">
+<div><label>Sistólica (alta)</label><input type="number" id="pa-sis" min="50" max="300" placeholder="120" required></div>
+<div><label>Diastólica (baja)</label><input type="number" id="pa-dia" min="30" max="200" placeholder="80" required></div>
+<div><label>Pulsaciones</label><input type="number" id="pa-pulso" min="25" max="250" placeholder="72" required></div>
+</div>
+<label>¿Cómo te sientes? (opcional)</label>
+<select id="pa-estado"><option value="">--</option><option>Bien</option><option>Regular</option><option>Cansado/a</option><option>Estresado/a</option><option>Mal</option></select>
+<label>Síntoma o nota (opcional)</label>
+<input type="text" id="pa-sintoma" list="pa-sintomas" maxlength="500" placeholder="Dolor de cabeza, mareo, tomé café..." autocomplete="off">
+<datalist id="pa-sintomas"></datalist>
+<button id="pa-guardar">Guardar</button>
+<div class="msg" id="pa-msg"></div>
+</form>
+<div class="c" id="pa-selector"><label style="margin-top:0">Persona (historial y nuevas mediciones)</label><select id="pa-persona"></select></div>
+<div class="c"><h3>Evaluación (últimos 7 días con registros)</h3><div id="pa-eval"></div></div>
+<div class="c"><h3>Evolución</h3><div style="height:260px"><canvas id="pa-chart"></canvas></div></div>
+<div class="c"><h3>Historial</h3>
+<div class="t"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Presión</th><th>Pulso</th><th>Nivel</th><th>Estado</th><th>Nota</th><th></th></tr></thead><tbody id="pa-body"></tbody></table></div>
+<button type="button" id="pa-csv">Descargar para el médico (CSV)</button>
+<button type="button" class="s" id="pa-salir">Cerrar sesión</button>
+</div>
+<small>Referencia: automedición en casa, Sociedad Europea de Hipertensión (umbral 135/85). Esta herramienta no diagnostica; el diagnóstico lo hace un médico.</small>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+(function(){
+var URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbyPKJ7UwMRQfx0t-X-8TcDjdEHKpDoIdABTm7u9ppC3xPxZUS-sHghvUFwZacKr4RIqGw/exec';
+var $ = function(i){return document.getElementById('pa-'+i);};
+var token = '', todos = [], personas = [], datos = [], persona = '', grafica = null;
+try { token = sessionStorage.getItem('pa_token') || ''; } catch(e){}
+function api(o){
+  o.token = token;
+  var pedido;
+  if(window.google && google.script && google.script.run){
+    pedido = new Promise(function(si,no){google.script.run.withSuccessHandler(si).withFailureHandler(no).apiWeb(o);});
+  } else {
+    pedido = fetch(URL_SCRIPT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)})
+     .then(function(r){return r.json();});
+  }
+  return pedido
+   .then(function(r){if(!r.ok){if(r.sesion===false) limpiar(r.error);throw new Error(r.error);}return r;});
+}
+function limpiar(m){
+  token = ''; todos = []; datos = []; personas = []; persona = '';
+  try { sessionStorage.removeItem('pa_token'); } catch(e){}
+  if(grafica){grafica.destroy();grafica = null;}
+  $('body').textContent = ''; $('eval').textContent = ''; $('sintomas').textContent = ''; $('persona').textContent = ''; $('hola').textContent = '';
+  $('alerta').hidden = true; $('alerta').textContent = ''; $('form').reset(); $('msg').textContent = ''; ahora();
+  $('app').hidden = true; $('registro').hidden = true; $('login').hidden = false;
+  $('lmsg').textContent = m || '';
+}
+function ahora(){
+  var d = new Date(), z = function(n){return ('0'+n).slice(-2);};
+  $('fecha').value = d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());
+  $('hora').value = z(d.getHours())+':'+z(d.getMinutes());
+}
+function nivel(s,d){
+  if(s>=180||d>=120) return ['Muy alta','#7f1d1d'];
+  if(s>=135||d>=85) return ['Elevada','#dc2626'];
+  if(s<90||d<60) return ['Baja','#2563eb'];
+  if(s>=130||d>=80) return ['Vigilar','#d97706'];
+  return ['Normal','#16a34a'];
+}
+function prom(a,k){return Math.round(a.reduce(function(t,x){return t+x[k];},0)/a.length);}
+function evaluar(){
+  if(!datos.length) return 'Aún no hay registros.';
+  var dias = [];
+  datos.forEach(function(x){if(dias.indexOf(x.fecha)<0) dias.push(x.fecha);});
+  dias.sort();
+  var f = new Date(dias[dias.length-1]+'T00:00:00Z'); f.setUTCDate(f.getUTCDate()-6);
+  var desde = f.toISOString().slice(0,10);
+  dias = dias.filter(function(x){return x>=desde;});
+  var utiles = dias.slice(1);
+  var u = datos.filter(function(x){return utiles.indexOf(x.fecha)>=0;});
+  if(!u.length) return 'Llevas 1 día. El primer día no se cuenta, sigue midiendo mañana.';
+  var s = prom(u,'sis'), d = prom(u,'dia');
+  var h = '<p>Promedio: <b>'+s+'/'+d+' mmHg</b>, pulso <b>'+prom(u,'pulso')+'</b><br><small>'+u.length+' mediciones en '+utiles.length+' día(s), sin contar el primer día</small></p>';
+  if(utiles.length<4||u.length<12) return h+'<p>⏳ <b>Datos insuficientes para sacar una conclusión.</b> Lo ideal: 7 días, 2 mediciones en la mañana y 2 en la noche (mínimo 12 mediciones útiles).</p>';
+  if(s>=135||d>=85) return h+'<p>🔴 <b>Promedio compatible con hipertensión</b> (135/85 o más en casa). Lleva este historial a tu médico para confirmar.</p>';
+  return h+'<p>🟢 <b>Promedio por debajo del umbral de hipertensión en casa</b> (135/85). Coméntalo igual con tu médico.</p>';
+}
+function norm(v){return String(v).trim().replace(/\s+/g,' ').toLowerCase();}
+function llenar(){
+  var e = $('sintomas'); e.textContent = '';
+  var v = {};
+  datos.forEach(function(x){var n=norm(x.sintoma);if(n){if(!Object.prototype.hasOwnProperty.call(v,n)){v[n]=1;var o=document.createElement('option');o.value=x.sintoma;e.appendChild(o);}}});
+}
+function pintar(){
+  if(!personas.some(function(p){return p.id===persona;})) persona = personas.length ? personas[0].id : '';
+  var s = $('persona'); s.textContent = '';
+  personas.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.nombre+' ('+p.usuario+')';s.appendChild(o);});
+  s.value = persona;
+  datos = todos.filter(function(x){return x.cuenta===persona;});
+  llenar();
+  $('eval').innerHTML = evaluar();
+  var a = $('alerta'), u = datos[0];
+  a.hidden = !(u && (u.sis>=180||u.dia>=120));
+  a.innerHTML = '⚠️ <b>La última medición es muy alta.</b> Descansa 5 minutos y repítela. Si sigue en 180/120 o más, contacta a un médico de inmediato. Si además hay dolor en el pecho, falta de aire, dolor de cabeza intenso, cambios en la visión, confusión, o debilidad o dificultad para hablar, <b>ve a urgencias o llama al 123 ya, sin esperar.</b>';
+  var b = $('body'); b.textContent = '';
+  datos.forEach(function(x){
+    var tr = document.createElement('tr'), n = nivel(x.sis,x.dia);
+    [x.fecha,x.hora,x.sis+'/'+x.dia,x.pulso,null,x.estado,x.sintoma,null].forEach(function(v,i){
+      var td = document.createElement('td');
+      if(i===4){var sp=document.createElement('span');sp.className='b';sp.style.background=n[1];sp.textContent=n[0];td.appendChild(sp);}
+      else if(i===7){var bt=document.createElement('button');bt.type='button';bt.className='x';bt.textContent='✕';bt.onclick=function(){
+        if(!confirm('¿Borrar esta medición?')) return;
+        api({accion:'borrar',id:x.id}).then(cargar).catch(function(e){alert(e.message);});
+      };td.appendChild(bt);}
+      else td.textContent = v;
+      tr.appendChild(td);
+    });
+    b.appendChild(tr);
+  });
+  if(window.Chart){
+    var o = datos.slice().reverse();
+    var serie = function(t,k,c){return {label:t,data:o.map(function(x){return x[k];}),borderColor:c,backgroundColor:c,tension:.3};};
+    if(grafica) grafica.destroy();
+    grafica = new Chart($('chart'),{type:'line',data:{labels:o.map(function(x){return x.fecha.slice(5)+' '+x.hora;}),datasets:[serie('Sistólica','sis','#dc2626'),serie('Diastólica','dia','#2563eb'),serie('Pulso','pulso','#16a34a')]},options:{maintainAspectRatio:false}});
+  }
+}
+function cargar(){
+  return api({accion:'listar'}).then(function(r){
+    if(!token) return;
+    todos = r.datos; personas = r.personas;
+    var u = r.usuario;
+    if(!persona) persona = u.id;
+    $('selector').hidden = !u.admin;
+    $('hola').textContent = 'Hola, '+u.nombre;
+    $('login').hidden = true; $('registro').hidden = true; $('app').hidden = false;
+    pintar();
+  });
+}
+function ver(id){$('login').hidden = id!=='login'; $('registro').hidden = id!=='registro';}
+$('ir-registro').onclick = function(e){e.preventDefault();ver('registro');};
+$('ir-login').onclick = function(e){e.preventDefault();ver('login');};
+$('login').onsubmit = function(ev){
+  ev.preventDefault();
+  $('entrar').disabled = true; $('lmsg').textContent = 'Conectando...';
+  api({accion:'login',usuario:$('user').value,clave:$('clave').value}).then(function(r){
+    token = r.token; $('clave').value = '';
+    try { sessionStorage.setItem('pa_token',token); } catch(e){}
+    return cargar().then(function(){$('lmsg').textContent = '';});
+  }).catch(function(e){$('lmsg').textContent = e.message;})
+  .then(function(){$('entrar').disabled = false;});
+};
+$('registro').onsubmit = function(ev){
+  ev.preventDefault();
+  if($('rclave').value !== $('rclave2').value){$('rmsg').textContent = 'Las contraseñas no coinciden';return;}
+  $('crear').disabled = true; $('rmsg').textContent = 'Enviando...';
+  api({accion:'registro',nombre:$('rnombre').value,usuario:$('ruser').value,clave:$('rclave').value,acepta:$('acepta').checked}).then(function(){
+    $('registro').reset(); $('rmsg').textContent = '';
+    ver('login'); $('lmsg').textContent = '✅ Solicitud enviada. Podrás entrar cuando el administrador apruebe tu cuenta.';
+  }).catch(function(e){$('rmsg').textContent = e.message;})
+  .then(function(){$('crear').disabled = false;});
+};
+$('salir').onclick = function(){api({accion:'salir'}).catch(function(){}); limpiar();};
+$('persona').onchange = function(){persona = this.value; pintar();};
+$('form').onsubmit = function(ev){
+  ev.preventDefault();
+  $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
+  api({accion:'guardar',cuenta:persona,fecha:$('fecha').value,hora:$('hora').value.slice(0,5),sis:$('sis').value,dia:$('dia').value,pulso:$('pulso').value,estado:$('estado').value,sintoma:$('sintoma').value})
+  .then(function(){
+    $('msg').textContent = '✅ Guardado';
+    ['sis','dia','pulso','estado','sintoma'].forEach(function(k){$(k).value='';});
+    ahora();
+    return cargar().catch(function(){$('msg').textContent='✅ Guardado (recarga la página para verlo)';});
+  }, function(e){$('msg').textContent = '❌ '+e.message;})
+  .then(function(){$('guardar').disabled = false;});
+};
+$('csv').onclick = function(){
+  var q = function(v){return '"'+String(v).replace(/"/g,'""')+'"';};
+  var f = [['Nombre','Fecha','Hora','Sistolica','Diastolica','Pulso','Estado','Nota']].concat(datos.map(function(x){return [x.nombre,x.fecha,x.hora,x.sis,x.dia,x.pulso,x.estado,x.sintoma];}));
+  var l = document.createElement('a');
+  l.href = URL.createObjectURL(new Blob(['\ufeff'+f.map(function(r){return r.map(q).join(';');}).join('\n')],{type:'text/csv'}));
+  l.download = 'presion_arterial.csv'; l.click();
+};
+ahora();
+if(token) cargar().catch(function(e){$('lmsg').textContent = e.message;});
+})();
+</script>
+</div>
+</body>
+</html>
