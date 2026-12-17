@@ -31,6 +31,14 @@
 #pa label.ck{display:flex;gap:8px;align-items:flex-start;margin-top:14px}
 #pa label.ck input{width:auto;margin-top:3px}
 #pa a{color:#b91c1c}
+#pa .res{border-radius:14px;padding:18px 14px;text-align:center;color:#fff}
+#pa .res .e{font-size:44px;line-height:1}
+#pa .res .t1{font-size:23px;font-weight:700;margin-top:6px}
+#pa .res .n{font-size:38px;font-weight:700;margin-top:6px}
+#pa .res .p{font-size:16px}
+#pa .q{margin-top:16px;font-size:17px;line-height:1.5}
+#pa .q b.h{display:block;color:#991b1b;margin-bottom:3px}
+#pa .q ul{margin:6px 0 0;padding-left:20px}
 </style>
 <form class="c" id="pa-login">
 <h3>Iniciar sesión</h3>
@@ -53,6 +61,7 @@
 </form>
 <div id="pa-app" hidden>
 <div class="al" id="pa-alerta" hidden></div>
+<div class="c"><h3>Tu resumen</h3><div id="pa-eval"></div></div>
 <form class="c" id="pa-form">
 <h3>Nueva medición</h3>
 <p id="pa-hola"></p>
@@ -74,10 +83,10 @@
 <div class="msg" id="pa-msg"></div>
 </form>
 <div class="c" id="pa-selector"><label style="margin-top:0">Persona (historial y nuevas mediciones)</label><select id="pa-persona"></select></div>
-<div class="c"><h3>Evaluación (últimos 7 días con registros)</h3><div id="pa-eval"></div></div>
-<div class="c"><h3>Evolución</h3><div style="height:260px"><canvas id="pa-chart"></canvas></div></div>
+<div class="c"><h3>Tu presión en el tiempo</h3><div style="height:260px"><canvas id="pa-chart"></canvas></div></div>
 <div class="c"><h3>Historial</h3>
 <div class="t"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Presión</th><th>Pulso</th><th>Nivel</th><th>Estado</th><th>Nota</th><th></th></tr></thead><tbody id="pa-body"></tbody></table></div>
+<button type="button" class="s" id="pa-mas" hidden></button>
 <button type="button" id="pa-csv">Descargar para el médico (CSV)</button>
 <button type="button" class="s" id="pa-salir">Cerrar sesión</button>
 </div>
@@ -88,7 +97,7 @@
 (function(){
 var URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbyPKJ7UwMRQfx0t-X-8TcDjdEHKpDoIdABTm7u9ppC3xPxZUS-sHghvUFwZacKr4RIqGw/exec';
 var $ = function(i){return document.getElementById('pa-'+i);};
-var token = '', todos = [], personas = [], datos = [], persona = '', grafica = null;
+var token = '', todos = [], personas = [], datos = [], persona = '', verTodas = false, grafica = null;
 try { token = sessionStorage.getItem('pa_token') || ''; } catch(e){}
 function api(o){
   o.token = token;
@@ -124,22 +133,59 @@ function nivel(s,d){
   return ['Normal','#16a34a'];
 }
 function prom(a,k){return Math.round(a.reduce(function(t,x){return t+x[k];},0)/a.length);}
+var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+var DIA_MS = 864e5;
+function num(f){return Math.round(Date.parse(f+'T00:00:00Z')/DIA_MS);}
+function bonita(f){var p=f.split('-');return (+p[2])+' de '+MESES[p[1]-1]+' de '+p[0];}
+function hoyNum(){var d=new Date();return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DIA_MS);}
+function tarjeta(color,icono,titulo,s,d,p){
+  return '<div class="res" style="background:'+color+'"><div class="e">'+icono+'</div><div class="t1">'+titulo+'</div>'+(s?'<div class="n">'+s+'/'+d+'</div><div class="p">Pulso promedio: '+p+'</div>':'')+'</div>';
+}
+function bloque(t,c){return '<div class="q"><b class="h">'+t+'</b>'+c+'</div>';}
+function comparar(s,d,fin){
+  var puntos = [['hace 1 mes',30,10],['hace 6 meses',182,30],['hace 1 año',365,30],['hace 2 años',730,45]], l = [];
+  puntos.forEach(function(q){
+    var a = datos.filter(function(x){return Math.abs(num(x.fecha)-(fin-q[1]))<=q[2];});
+    if(a.length<4) return;
+    var vs = prom(a,'sis'), vd = prom(a,'dia'), ds = s-vs, dd = d-vd, t;
+    if(Math.abs(ds)<5 && Math.abs(dd)<5) t = '➡️ está más o menos igual';
+    else if(ds<=0 && dd<=0) t = '⬇️ ha bajado';
+    else if(ds>=0 && dd>=0) t = '⬆️ ha subido';
+    else t = '↕️ una cifra subió y la otra bajó';
+    l.push('<li>Comparada con '+q[0]+' ('+vs+'/'+vd+'): <b>'+t+'</b></li>');
+  });
+  return l.length ? bloque('¿Cómo ha cambiado?','<ul>'+l.join('')+'</ul>') : '';
+}
 function evaluar(){
-  if(!datos.length) return 'Aún no hay registros.';
-  var dias = [];
-  datos.forEach(function(x){if(dias.indexOf(x.fecha)<0) dias.push(x.fecha);});
+  if(!datos.length) return tarjeta('#6b7280','📝','Aún no hay mediciones')+bloque('¿Qué hago?','Tómate la presión y guárdala aquí abajo.');
+  var fin = 0;
+  datos.forEach(function(x){fin = Math.max(fin,num(x.fecha));});
+  var sem = datos.filter(function(x){return num(x.fecha)>=fin-6;}), dias = [];
+  sem.forEach(function(x){if(dias.indexOf(x.fecha)<0) dias.push(x.fecha);});
   dias.sort();
-  var f = new Date(dias[dias.length-1]+'T00:00:00Z'); f.setUTCDate(f.getUTCDate()-6);
-  var desde = f.toISOString().slice(0,10);
-  dias = dias.filter(function(x){return x>=desde;});
-  var utiles = dias.slice(1);
-  var u = datos.filter(function(x){return utiles.indexOf(x.fecha)>=0;});
-  if(!u.length) return 'Llevas 1 día. El primer día no se cuenta, sigue midiendo mañana.';
-  var s = prom(u,'sis'), d = prom(u,'dia');
-  var h = '<p>Promedio: <b>'+s+'/'+d+' mmHg</b>, pulso <b>'+prom(u,'pulso')+'</b><br><small>'+u.length+' mediciones en '+utiles.length+' día(s), sin contar el primer día</small></p>';
-  if(utiles.length<4||u.length<12) return h+'<p>⏳ <b>Datos insuficientes para sacar una conclusión.</b> Lo ideal: 7 días, 2 mediciones en la mañana y 2 en la noche (mínimo 12 mediciones útiles).</p>';
-  if(s>=135||d>=85) return h+'<p>🔴 <b>Promedio compatible con hipertensión</b> (135/85 o más en casa). Lleva este historial a tu médico para confirmar.</p>';
-  return h+'<p>🟢 <b>Promedio por debajo del umbral de hipertensión en casa</b> (135/85). Coméntalo igual con tu médico.</p>';
+  var u = sem.filter(function(x){return x.fecha!==dias[0];}), n = dias.length-1;
+  if(n<4||u.length<12){
+    var falta = [];
+    if(n<4) falta.push('medirte '+(4-n)+(4-n===1?' día más':' días más'));
+    if(u.length<12) falta.push('completar '+(12-u.length)+(12-u.length===1?' medición más':' mediciones más'));
+    return tarjeta('#6b7280','⏳','Todavía no podemos decirlo')
+      +bloque('¿Por qué?','Con pocas mediciones el resultado puede engañar. En la última semana con registros hay '+u.length+(u.length===1?' medición que cuenta':' mediciones que cuentan')+' (el primer día no se cuenta). Te falta '+falta.join(' y ')+', dentro de una misma semana.')
+      +bloque('¿Qué hago?','Mídete 2 veces en la mañana y 2 en la noche, todos los días de esta semana.');
+  }
+  var s = prom(u,'sis'), d = prom(u,'dia'), h, hacer, por;
+  if(s>=180||d>=120){h = tarjeta('#7f1d1d','🚨','Tu presión está MUY alta',s,d,prom(u,'pulso')); por = 'El promedio llega a 180/120 o lo supera.'; hacer = 'Contacta a un médico hoy mismo. Si tienes dolor en el pecho, falta de aire, confusión o dificultad para hablar, ve a urgencias o llama al 123.';}
+  else if(s>=135||d>=85){h = tarjeta('#dc2626','🔴','Tu presión está alta',s,d,prom(u,'pulso')); por = 'En casa se considera alta desde 135 arriba o 85 abajo. Basta con que una de las dos cifras llegue.'; hacer = 'Pide cita con tu médico y muéstrale esta pantalla. No empieces, cambies ni suspendas medicamentos por tu cuenta.';}
+  else if(s<90||d<60){h = tarjeta('#2563eb','🔵','Tu presión está baja',s,d,prom(u,'pulso')); por = 'Se considera baja por debajo de 90 arriba o de 60 abajo.'; hacer = 'Coméntalo con tu médico, sobre todo si tomas medicamentos. Si tienes mareo fuerte o desmayo, consulta de inmediato.';}
+  else if(s>=130||d>=80){h = tarjeta('#b45309','🟡','Tu presión está para vigilar',s,d,prom(u,'pulso')); por = 'No llega a 135/85, que es el límite de presión alta en casa, pero está cerca.'; hacer = 'Sigue midiéndote y coméntalo en tu próxima cita.';}
+  else {h = tarjeta('#15803d','🟢','Tu presión está bien',s,d,prom(u,'pulso')); por = 'Está por debajo de 130/80. En casa se considera alta desde 135/85.'; hacer = 'Sigue así y continúa con tus controles. Si tienes diabetes o enfermedad del riñón o del corazón, pregúntale a tu médico cuál es tu meta.';}
+  var viejo = hoyNum()-fin;
+  if(viejo>30) h += bloque('⚠️ Ojo','Este resultado es viejo: tu última medición fue hace '+viejo+' días. Vuelve a medirte para saber cómo estás hoy.');
+  var picos = sem.filter(function(x){return x.sis>=180||x.dia>=120;}).length;
+  if(picos && s<180 && d<120) h += bloque('⚠️ Ojo','En esta semana hubo '+picos+(picos===1?' medición muy alta':' mediciones muy altas')+' (180/120 o más), aunque el promedio sea menor. Cuéntaselo a tu médico cuanto antes.');
+  h += bloque('¿De dónde sale esto?','Promediamos <b>'+u.length+' mediciones</b> tomadas entre el '+bonita(dias[1])+' y el '+bonita(dias[dias.length-1])+'. El primer día de esa semana no se cuenta. '+por);
+  h += comparar(s,d,fin);
+  h += bloque('¿Qué hago?',hacer);
+  return h+'<p><small>Esto orienta, no reemplaza a tu médico.</small></p>';
 }
 function norm(v){return String(v).trim().replace(/\s+/g,' ').toLowerCase();}
 function llenar(){
@@ -159,7 +205,11 @@ function pintar(){
   a.hidden = !(u && (u.sis>=180||u.dia>=120));
   a.innerHTML = '⚠️ <b>La última medición es muy alta.</b> Descansa 5 minutos y repítela. Si sigue en 180/120 o más, contacta a un médico de inmediato. Si además hay dolor en el pecho, falta de aire, dolor de cabeza intenso, cambios en la visión, confusión, o debilidad o dificultad para hablar, <b>ve a urgencias o llama al 123 ya, sin esperar.</b>';
   var b = $('body'); b.textContent = '';
-  datos.forEach(function(x){
+  var mas = $('mas');
+  mas.hidden = datos.length<=10;
+  mas.textContent = verTodas ? 'Ver solo las últimas 10' : 'Ver las '+datos.length+' mediciones';
+  mas.onclick = function(){verTodas = !verTodas; pintar();};
+  (verTodas ? datos : datos.slice(0,10)).forEach(function(x){
     var tr = document.createElement('tr'), n = nivel(x.sis,x.dia);
     [x.fecha,x.hora,x.sis+'/'+x.dia,x.pulso,null,x.estado,x.sintoma,null].forEach(function(v,i){
       var td = document.createElement('td');
@@ -174,11 +224,20 @@ function pintar(){
     b.appendChild(tr);
   });
   if(window.Chart){
-    var o = datos.slice().reverse();
+    var o = agrupar();
     var serie = function(t,k,c){return {label:t,data:o.map(function(x){return x[k];}),borderColor:c,backgroundColor:c,tension:.3};};
     if(grafica) grafica.destroy();
-    grafica = new Chart($('chart'),{type:'line',data:{labels:o.map(function(x){return x.fecha.slice(5)+' '+x.hora;}),datasets:[serie('Sistólica','sis','#dc2626'),serie('Diastólica','dia','#2563eb'),serie('Pulso','pulso','#16a34a')]},options:{maintainAspectRatio:false}});
+    grafica = new Chart($('chart'),{type:'line',data:{labels:o.map(function(x){return x.t;}),datasets:[serie('Alta (sistólica)','sis','#dc2626'),serie('Baja (diastólica)','dia','#2563eb'),serie('Pulso','pulso','#16a34a')]},options:{maintainAspectRatio:false}});
   }
+}
+function agrupar(){
+  if(!datos.length) return [];
+  var porMes = num(datos[0].fecha)-num(datos[datos.length-1].fecha) > 60, g = {};
+  datos.forEach(function(x){var k = porMes ? x.fecha.slice(0,7) : x.fecha;(g[k]=g[k]||[]).push(x);});
+  return Object.keys(g).sort().map(function(k){
+    var p = k.split('-'), m = MESES[p[1]-1].slice(0,3);
+    return {t: porMes ? m+' '+p[0].slice(2) : (+p[2])+' '+m, sis:prom(g[k],'sis'), dia:prom(g[k],'dia'), pulso:prom(g[k],'pulso')};
+  });
 }
 function cargar(){
   return api({accion:'listar'}).then(function(r){
